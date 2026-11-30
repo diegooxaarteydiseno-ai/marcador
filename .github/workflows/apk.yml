@@ -8,6 +8,7 @@ on:
       - 'index.html'
       - 'mandoA.html'
       - 'mandoB.html'
+      - 'logo.jpg'
       - 'package.json'
       - 'capacitor.config.json'
       - '.github/workflows/apk.yml'
@@ -43,6 +44,30 @@ jobs:
           npm install
           npx cap add android
           npx cap sync android
+
+      - name: Poner logo.jpg como icono de la APK
+        run: |
+          pip install pillow || pip install --break-system-packages pillow
+          python3 - <<'PY'
+          from PIL import Image, ImageDraw
+          import os, shutil
+          base = 'android/app/src/main/res'
+          src = Image.open('logo.jpg').convert('RGB')
+          tamanos = {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}
+          for carpeta, s in tamanos.items():
+              ruta = f'{base}/mipmap-{carpeta}'
+              os.makedirs(ruta, exist_ok=True)
+              im = src.resize((s, s), Image.LANCZOS)
+              im.save(f'{ruta}/ic_launcher.png')
+              mascara = Image.new('L', (s * 4, s * 4), 0)
+              ImageDraw.Draw(mascara).ellipse((0, 0, s * 4 - 1, s * 4 - 1), fill=255)
+              mascara = mascara.resize((s, s), Image.LANCZOS)
+              redondo = im.convert('RGBA')
+              redondo.putalpha(mascara)
+              redondo.save(f'{ruta}/ic_launcher_round.png')
+          # Se quita el icono adaptable de Capacitor para que se use el logo tal cual
+          shutil.rmtree(f'{base}/mipmap-anydpi-v26', ignore_errors=True)
+          PY
 
       - name: Compilar APK
         run: |
