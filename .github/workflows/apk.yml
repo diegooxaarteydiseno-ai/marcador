@@ -45,6 +45,20 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      - name: Dar permisos de cámara y micrófono a la app
+        run: |
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <uses-feature android:name="android.hardware.microphone" android:required="false" />\n</manifest>#' "$MANIFEST"
+          cat "$MANIFEST"
+          grep -q "android.permission.CAMERA" "$MANIFEST"
+
+      - name: Poner nombre Padel Pulse a la app
+        run: |
+          STRINGS=android/app/src/main/res/values/strings.xml
+          sed -i -E 's#(<string name="(app_name|title_activity_main)">)[^<]*(</string>)#\1Padel Pulse\3#' "$STRINGS"
+          cat "$STRINGS"
+          grep -q "Padel Pulse" "$STRINGS"
+
       - name: Poner logo.jpg como icono de la APK
         run: |
           pip install pillow || pip install --break-system-packages pillow
