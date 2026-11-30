@@ -91,7 +91,7 @@
   .eq.mio { border-left-color: var(--verde); background: linear-gradient(90deg, rgba(141,255,0,.2), rgba(141,255,0,0)); box-shadow: -6px 0 14px -6px rgba(141,255,0,.7); }
   .eq div { display: flex; align-items: center; gap: .4em; font-size: 1.25rem; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; overflow: hidden; line-height: 1.1; }
   .eq div span { overflow: hidden; text-overflow: ellipsis; }
-  /* Letra pequeña: P = esta pareja dice "punto", T = la otra dice "tanto" */
+  /* Letra pequeña: M = esta pareja dice "marca", T = la otra dice "tanto" */
   .vl { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid #4b5b7a; color: #8fa6cf; font-size: .72rem; font-weight: 800; line-height: 17px; text-align: center; }
   .eq.mio .vl { border-color: var(--verde); color: var(--verde); }
 
@@ -234,7 +234,7 @@
 </div>
 
 <div id="conexion" title="Conexión"></div>
-<button id="botonMic" onclick="alternarMic()" aria-label="Micrófono: decir punto o tanto">
+<button id="botonMic" onclick="alternarMic()" aria-label="Micrófono: decir marca o tanto">
   <svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>
 </button>
 <div id="avisoMic"></div>
@@ -1034,13 +1034,13 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) pant
 // Pareja a la que suma este mando ahora: se invierte en cada cambio de cancha
 function parejaActual() { return (S.lados % 2 === 0) ? PAREJA : otro(PAREJA); }
 
-// Marca la pareja del lado de este mando; la letra es la palabra fija de cada pareja: A dice "punto" (P) y B dice "tanto" (T)
+// Marca la pareja del lado de este mando; la letra es la palabra fija de cada pareja: A dice "marca" (M) y B dice "tanto" (T)
 function marcarMia() {
   const p = parejaActual();
   ['A', 'B'].forEach(x => {
     const on = x === p;
     $('eq' + x).classList.toggle('mio', on);
-    $('vl' + x).textContent = x === 'A' ? 'P' : 'T';
+    $('vl' + x).textContent = x === 'A' ? 'M' : 'T';
   });
 }
 
@@ -1285,7 +1285,7 @@ function puntoAuto(origen, pareja) {
   accionPunto(pareja || parejaActual());
   const c = $('camara');
   c.classList.add('punto');
-  textoCam('¡PUNTO!');
+  textoCam('¡MARCA!');
   clearTimeout(camFlash);
   camFlash = setTimeout(() => { c.classList.remove('punto'); textoCam(camStream ? 'ACERCA LA PALA' : 'CÁMARA APAGADA · TOCA PARA ACTIVAR'); }, 600);
   return true;
@@ -1295,8 +1295,8 @@ function puntoAuto(origen, pareja) {
 function alHablar() { autoBloqueoHasta = Math.max(autoBloqueoHasta, performance.now() + 3500); }
 function alRecibir() { autoBloqueoHasta = Math.max(autoBloqueoHasta, performance.now() + 2500); }
 
-// ===== MICRÓFONO: una pareja dice "punto" y la otra dice "tanto" =====
-// La pareja A dice "punto" (letra P junto a sus nombres) y la pareja B dice "tanto" (letra T), todo el partido.
+// ===== MICRÓFONO: una pareja dice "marca" y la otra dice "tanto" =====
+// La pareja A dice "marca" (letra M junto a sus nombres) y la pareja B dice "tanto" (letra T), todo el partido.
 // Así no hace falta adivinar quién habla por el volumen: cada palabra suma a su pareja.
 // Usa el reconocimiento de voz del navegador (Chrome). Con cada frase se muestra lo que ha oído.
 let micActivo = false, micRec = null, micSesion = 0, micContadas = {}, micTextoAviso = null, micErrores = 0;
@@ -1314,10 +1314,10 @@ function pintarMic() {
 }
 
 // Cada pareja tiene su palabra durante todo el partido y no cambia en el cambio de cancha:
-// la pareja A dice "punto" y la pareja B dice "tanto".
-function palabraDe(pareja) { return pareja === 'A' ? 'punto' : 'tanto'; }
+// la pareja A dice "marca" y la pareja B dice "tanto".
+function palabraDe(pareja) { return pareja === 'A' ? 'marca' : 'tanto'; }
 
-// Distancia de edición (para aceptar "pinto", "punta", "junto"... como "punto")
+// Distancia de edición (para aceptar "marco", "marcas", "marcar"... como "marca")
 function distancia(a, b) {
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
   for (let j = 1; j <= b.length; j++) d[0][j] = j;
@@ -1325,9 +1325,9 @@ function distancia(a, b) {
     d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
   return d[a.length][b.length];
 }
-function esComoPunto(f) {
+function esComoMarca(f) {
   if (/^(tanto|tantos|tanta)$/.test(f)) return false;
-  return /^pun/.test(f) || /^(unto|bunto|junto|pinto|punto)$/.test(f) || (f.length >= 4 && distancia(f, 'punto') <= 1 && !/^t/.test(f));
+  return /^marc/.test(f) || /^(marca|marcas|marco|marcar|barca|parca|marka|mark|marga|arca|marcha)$/.test(f) || (f.length >= 4 && distancia(f, 'marca') <= 1 && !/^t/.test(f));
 }
 let verOido = leerLocal('oidoPadel') === 'si';
 function alternarOido() { verOido = !verOido; guardarLocal('oidoPadel', verOido ? 'si' : 'no'); pintarMenu(); }
@@ -1335,7 +1335,7 @@ function alternarOido() { verOido = !verOido; guardarLocal('oidoPadel', verOido 
 function oirPalabra(palabra, clave) {
   if (micContadas[clave]) return;           // una frase cuenta una sola vez aunque llegue en trozos
   micContadas[clave] = true;
-  const pareja = palabra === 'punto' ? 'A' : 'B';
+  const pareja = palabra === 'marca' ? 'A' : 'B';
   // Los dos mandos oyen a las dos parejas: el mando B espera un poco para no sumar el mismo punto dos veces
   // (si el mando A ya lo sumó, el aviso le llega y el bloqueo común lo descarta)
   if (PAREJA === 'B') setTimeout(() => puntoAuto('voz', pareja), 900);
@@ -1361,14 +1361,13 @@ function arrancarReconocimiento() {
       const texto = alts.join(' ').toLowerCase();
       if (/anulad/.test(texto)) continue;
       const fichas = texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-zñ.·…]+/).filter(Boolean);
-      // "punto" se acepta aunque Chrome lo oiga parecido (pinto, punta, junto, pun...) o lo escriba como el signo "."
-      const soloSigno = alts.some(x => /^[\s.,;:!?·…]*[.·…][\s.,;:!?·…]*$/.test(x));
-      const hayPunto = soloSigno || fichas.some(f => esComoPunto(f));
+      // "marca" se acepta aunque Chrome lo oiga parecido (marco, marcas, barca, marcar...)
+      const hayPunto = fichas.some(f => esComoMarca(f));
       const hayTanto = fichas.some(f => /^(tanto|tantos|tanta)$/.test(f));
-      if (verOido) avisoMic('OÍ: "' + (oido || '...').toUpperCase() + '"' + (hayPunto && !hayTanto ? '  → PUNTO' : hayTanto && !hayPunto ? '  → TANTO' : ''), 1800);
+      if (verOido) avisoMic('OÍ: "' + (oido || '...').toUpperCase() + '"' + (hayPunto && !hayTanto ? '  → MARCA' : hayTanto && !hayPunto ? '  → TANTO' : ''), 1800);
       if (hayPunto && hayTanto) continue;   // confuso: no se suma a nadie
       // Solo se muestra la palabra clave, nunca el resto de lo que se oye
-      if (hayPunto) { if (!verOido && !micContadas[sesion + ':' + i + ':p']) avisoMic('PUNTO', 1200); oirPalabra('punto', sesion + ':' + i + ':p'); }
+      if (hayPunto) { if (!verOido && !micContadas[sesion + ':' + i + ':p']) avisoMic('MARCA', 1200); oirPalabra('marca', sesion + ':' + i + ':p'); }
       else if (hayTanto) { if (!verOido && !micContadas[sesion + ':' + i + ':t']) avisoMic('TANTO', 1200); oirPalabra('tanto', sesion + ':' + i + ':t'); }
     }
   };
@@ -1395,7 +1394,7 @@ function activarMic() {
   guardarLocal('micPadel', 'si');
   pintarMic();
   if (!arrancarReconocimiento()) return;
-  avisoMic('MICRÓFONO ACTIVO · DI "PUNTO" O "TANTO"', 2600);
+  avisoMic('MICRÓFONO ACTIVO · DI "MARCA" O "TANTO"', 2600);
 }
 
 function desactivarMic() {
