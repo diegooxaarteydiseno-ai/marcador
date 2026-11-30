@@ -1285,7 +1285,7 @@ function puntoAuto(origen, pareja) {
   accionPunto(pareja || parejaActual());
   const c = $('camara');
   c.classList.add('punto');
-  textoCam('¡GOL!');
+  textoCam('¡PUNTO!');
   clearTimeout(camFlash);
   camFlash = setTimeout(() => { c.classList.remove('punto'); textoCam(camStream ? 'ACERCA LA PALA' : 'CÁMARA APAGADA · TOCA PARA ACTIVAR'); }, 600);
   return true;
@@ -1366,7 +1366,7 @@ function arrancarReconocimiento() {
       const hayTanto = fichas.some(f => /^(tanto|tantos|tanta)$/.test(f));
       if (hayPunto && hayTanto) continue;   // confuso: no se suma a nadie
       // Solo se muestra la palabra clave, nunca el resto de lo que se oye
-      if (hayPunto) { if (!micContadas[sesion + ':' + i + ':p']) avisoMic('GOL', 1200); oirPalabra('gol', sesion + ':' + i + ':p'); }
+      if (hayPunto) { if (!micContadas[sesion + ':' + i + ':p']) avisoMic('PUNTO', 1200); oirPalabra('gol', sesion + ':' + i + ':p'); }
       else if (hayTanto) { if (!micContadas[sesion + ':' + i + ':t']) avisoMic('TANTO', 1200); oirPalabra('tanto', sesion + ':' + i + ':t'); }
     }
   };
