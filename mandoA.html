@@ -1326,8 +1326,17 @@ function distancia(a, b) {
   return d[a.length][b.length];
 }
 function esComoMarca(f) {
-  if (/^(tanto|tantos|tanta)$/.test(f)) return false;
-  return /^marc/.test(f) || /^(marca|marcas|marco|marcar|barca|parca|marka|mark|marga|arca|marcha)$/.test(f) || (f.length >= 4 && distancia(f, 'marca') <= 1 && !/^t/.test(f));
+  if (/^(tanto|tantos|tanta|maria)$/.test(f)) return false;
+  if (/^(marc|marq|mark)/.test(f)) return true;                       // marca, marcas, marco, marcar, marque...
+  if (/^(barca|parca|marga|marta|arca|marcha|mara|marka|marcad)$/.test(f)) return true;
+  return f.length >= 4 && f.length <= 6 && distancia(f, 'marca') <= 1;
+}
+// Chrome a veces parte la palabra ("mar ca", "ma rca"): se prueban también pares de trozos cortos pegados
+function hayMarca(fichas) {
+  if (fichas.some(esComoMarca)) return true;
+  for (let i = 0; i < fichas.length - 1; i++)
+    if (fichas[i].length <= 3 && fichas[i + 1].length <= 3 && esComoMarca(fichas[i] + fichas[i + 1])) return true;
+  return false;
 }
 let verOido = leerLocal('oidoPadel') === 'si';
 function alternarOido() { verOido = !verOido; guardarLocal('oidoPadel', verOido ? 'si' : 'no'); pintarMenu(); }
@@ -1357,18 +1366,16 @@ function arrancarReconocimiento() {
     for (let i = ev.resultIndex; i < ev.results.length; i++) {
       const alts = [];
       for (let k = 0; k < ev.results[i].length; k++) alts.push((ev.results[i][k].transcript || '').trim());
-      const oido = alts[0] || '';
       const texto = alts.join(' ').toLowerCase();
       if (/anulad/.test(texto)) continue;
       const fichas = texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-zñ.·…]+/).filter(Boolean);
       // "marca" se acepta aunque Chrome lo oiga parecido (marco, marcas, barca, marcar...)
-      const hayPunto = fichas.some(f => esComoMarca(f));
+      const hayPunto = hayMarca(fichas);
       const hayTanto = fichas.some(f => /^(tanto|tantos|tanta)$/.test(f));
-      if (verOido) avisoMic('OÍ: "' + (oido || '...').toUpperCase() + '"' + (hayPunto && !hayTanto ? '  → MARCA' : hayTanto && !hayPunto ? '  → TANTO' : ''), 1800);
       if (hayPunto && hayTanto) continue;   // confuso: no se suma a nadie
       // Solo se muestra la palabra clave, nunca el resto de lo que se oye
-      if (hayPunto) { if (!verOido && !micContadas[sesion + ':' + i + ':p']) avisoMic('MARCA', 1200); oirPalabra('marca', sesion + ':' + i + ':p'); }
-      else if (hayTanto) { if (!verOido && !micContadas[sesion + ':' + i + ':t']) avisoMic('TANTO', 1200); oirPalabra('tanto', sesion + ':' + i + ':t'); }
+      if (hayPunto) { if (!micContadas[sesion + ':' + i + ':p']) avisoMic('MARCA', 1200); oirPalabra('marca', sesion + ':' + i + ':p'); }
+      else if (hayTanto) { if (!micContadas[sesion + ':' + i + ':t']) avisoMic('TANTO', 1200); oirPalabra('tanto', sesion + ':' + i + ':t'); }
     }
   };
   micRec.onerror = ev => {
