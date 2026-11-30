@@ -1202,9 +1202,16 @@ async function iniciarCamara() {
     textoCam('LA CÁMARA NECESITA HTTPS'); return;
   }
   try {
-    camStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } }, audio: false
-    });
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } }, audio: false
+      });
+    } catch (e1) {
+      // Si el móvil no acepta esas condiciones, se pide la cámara de la forma más simple
+      if (e1 && (e1.name === 'OverconstrainedError' || e1.name === 'TypeError' || e1.name === 'NotFoundError'))
+        camStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      else throw e1;
+    }
     const v = $('video');
     v.srcObject = camStream;
     await v.play();
@@ -1212,8 +1219,13 @@ async function iniciarCamara() {
     camTimer = setInterval(analizarCamara, 50);
     textoCam('ACERCA LA PALA');
   } catch (e) {
+    if (camStream) { try { camStream.getTracks().forEach(t => t.stop()); } catch (x) {} }
     camStream = null;
-    textoCam('SIN PERMISO DE CÁMARA · TOCA PARA REINTENTAR');
+    const nom = (e && e.name) || '';
+    if (nom === 'NotAllowedError' || nom === 'SecurityError') textoCam('CÁMARA BLOQUEADA · PERMÍTELA EN AJUSTES DEL SITIO');
+    else if (nom === 'NotFoundError') textoCam('NO SE ENCUENTRA LA CÁMARA');
+    else if (nom === 'NotReadableError' || nom === 'AbortError') textoCam('CÁMARA EN USO POR OTRA APP · TOCA PARA REINTENTAR');
+    else textoCam('ERROR DE CÁMARA (' + (nom || 'desconocido') + ') · TOCA PARA REINTENTAR');
   }
 }
 
