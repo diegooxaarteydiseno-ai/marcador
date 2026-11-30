@@ -692,8 +692,8 @@ function elegirSaque(paso, p, j) {
 // ----- Pista: cada pista tiene su propio partido (hasta 5) -----
 // El mando A o el mando B elige la pista y los nombres al empezar. El marcador no elige: muestra la pista que le asignan los mandos.
 // Mientras hay partido, la pista tiene un solo mando A y un solo mando B (el otro mando puede entrar, un tercero no).
-// Se libera cuando termina el partido (cartel de ganador) o tras 20 minutos sin actividad.
-const LIBRE_MS = 20 * 60 * 1000;
+// Se libera cuando termina el partido (cartel de ganador) o tras 5 minutos sin actividad.
+const LIBRE_MS = 5 * 60 * 1000;
 let ultimoLock = 0;
 function esMarcador() { return !document.getElementById('chipPista'); }
 function miRol() { return PAREJA; }                                  // 'A' o 'B' (solo en los mandos)
@@ -723,7 +723,7 @@ function retomarPista() {
   leerLock(n).then(l => { if (lockLibre(l)) guardarLock(n, lockMio()); }).catch(() => {});
 }
 
-// Mando: comprueba que sigue siendo el suyo; con actividad renueva los 20 minutos
+// Mando: comprueba que sigue siendo el suyo; con actividad renueva los 5 minutos
 function vigilarPista(actividad) {
   if (esMarcador() || !PISTA || S.gan) return;
   const n = PISTA, rol = miRol();

@@ -767,8 +767,8 @@ function elegirSaque(paso, p, j) {
 // ----- Pista: cada pista tiene su propio partido (hasta 5) -----
 // El mando A o el mando B elige la pista y los nombres al empezar. El marcador no elige: muestra la pista que le asignan los mandos.
 // Mientras hay partido, la pista tiene un solo mando A y un solo mando B (el otro mando puede entrar, un tercero no).
-// Se libera cuando termina el partido (cartel de ganador) o tras 20 minutos sin actividad.
-const LIBRE_MS = 20 * 60 * 1000;
+// Se libera cuando termina el partido (cartel de ganador) o tras 5 minutos sin actividad.
+const LIBRE_MS = 5 * 60 * 1000;
 let ultimoLock = 0;
 function esMarcador() { return !document.getElementById('chipPista'); }
 function miRol() { return PAREJA; }                                  // 'A' o 'B' (solo en los mandos)
@@ -798,7 +798,7 @@ function retomarPista() {
   leerLock(n).then(l => { if (lockLibre(l)) guardarLock(n, lockMio()); }).catch(() => {});
 }
 
-// Mando: comprueba que sigue siendo el suyo; con actividad renueva los 20 minutos
+// Mando: comprueba que sigue siendo el suyo; con actividad renueva los 5 minutos
 function vigilarPista(actividad) {
   if (esMarcador() || !PISTA || S.gan) return;
   const n = PISTA, rol = miRol();
@@ -870,8 +870,11 @@ function elegirPista(n) {
   const rol = miRol();
   leerLock(n).then(l => {
     if (lockLibre(l)) return tomarPista(n);                      // libre: partido nuevo
-    if (l[rol] && l[rol] !== idAparato) { textoPistaMsg('PISTA OCUPADA · YA HAY UN MANDO ' + rol + ' EN ELLA'); return; }
-    const nuevo = Object.assign({}, l); nuevo[rol] = idAparato;  // el otro mando entra en el partido que ya está en marcha
+    if (l[rol] && l[rol] !== idAparato) {
+      // Pista ocupada: se pregunta antes de entrar (por ejemplo, si se cerró la app y quedó reservada a nombre del aparato anterior)
+      if (!confirm('Esta pista está ocupada por otro mando ' + rol + '. ¿Quieres entrar de todos modos?')) { textoPistaMsg('PISTA OCUPADA'); return; }
+    }
+    const nuevo = Object.assign({}, l); nuevo[rol] = idAparato; nuevo.t = Date.now();  // el mando entra en el partido que ya está en marcha
     return guardarLock(n, nuevo).then(() => entrarPista(n, null));
   }).catch(() => textoPistaMsg('SIN CONEXIÓN · INTÉNTALO DE NUEVO'));
 }
