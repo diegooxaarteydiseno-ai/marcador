@@ -1186,7 +1186,7 @@ function pasoCam(C, lum, ahora, cfg) {
 }
 // ==/CAM_CORE==
 
-let camActiva = leerLocal('camPadel') !== 'no';
+let camActiva = leerLocal('camPadel2') !== 'no';
 let sens = SENSIBILIDADES[leerLocal('sensPadel')] ? leerLocal('sensPadel') : 'alta';
 let camStream = null, camTimer = null, camLum = null, camFlash = null;
 let CAM = nuevoCam();
@@ -1196,8 +1196,10 @@ const camCtx = camCanvas.getContext('2d', { willReadFrequently: true });
 
 function textoCam(t) { $('camTexto').textContent = t; }
 
+let camPidiendo = false;
 async function iniciarCamara() {
-  if (!camActiva || camStream) return;
+  if (!camActiva || camStream || camPidiendo) return;
+  camPidiendo = true;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     textoCam('LA CÁMARA NECESITA HTTPS'); return;
   }
@@ -1227,6 +1229,7 @@ async function iniciarCamara() {
     else if (nom === 'NotReadableError' || nom === 'AbortError') textoCam('CÁMARA EN USO POR OTRA APP · TOCA PARA REINTENTAR');
     else textoCam('ERROR DE CÁMARA (' + (nom || 'desconocido') + ') · TOCA PARA REINTENTAR');
   }
+  camPidiendo = false;
 }
 
 function pararCamara() {
@@ -1255,7 +1258,7 @@ function analizarCamara() {
 
 function alternarCamara() {
   camActiva = !camActiva;
-  guardarLocal('camPadel', camActiva ? 'si' : 'no');
+  guardarLocal('camPadel2', camActiva ? 'si' : 'no');
   if (camActiva) { textoCam('ACTIVANDO CÁMARA...'); iniciarCamara(); }
   else { pararCamara(); textoCam('CÁMARA APAGADA · TOCA PARA ACTIVAR'); }
   pintarMenu();
@@ -1269,7 +1272,7 @@ function alternarSens() {
 }
 
 $('camara').addEventListener('click', () => {
-  if (!camActiva) { camActiva = true; guardarLocal('camPadel', 'si'); pintarMenu(); }
+  if (!camActiva) { camActiva = true; guardarLocal('camPadel2', 'si'); pintarMenu(); }
   if (!camStream) { textoCam('ACTIVANDO CÁMARA...'); iniciarCamara(); }
 });
 
@@ -1280,6 +1283,8 @@ document.addEventListener('visibilitychange', () => {
 });
 
 if (camActiva) iniciarCamara(); else textoCam('CÁMARA APAGADA · TOCA PARA ACTIVAR');
+// Algunos navegadores solo dejan pedir la cámara tras un toque: con el primer toque en la pantalla se vuelve a intentar
+document.addEventListener('pointerdown', () => { if (camActiva && !camStream) iniciarCamara(); }, { once: true });
 
 
 // ===== PUNTO AUTOMÁTICO: bloqueo común (cámara + voz) para no sumar dos veces =====
