@@ -1034,13 +1034,13 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) pant
 // Pareja a la que suma este mando ahora: se invierte en cada cambio de cancha
 function parejaActual() { return (S.lados % 2 === 0) ? PAREJA : otro(PAREJA); }
 
-// Marca la pareja del lado de este mando (la que dice "punto", letra P); la otra dice "tanto" (T)
+// Marca la pareja del lado de este mando; la letra es la palabra fija de cada pareja: A dice "punto" (P) y B dice "tanto" (T)
 function marcarMia() {
   const p = parejaActual();
   ['A', 'B'].forEach(x => {
     const on = x === p;
     $('eq' + x).classList.toggle('mio', on);
-    $('vl' + x).textContent = on ? 'P' : 'T';
+    $('vl' + x).textContent = x === 'A' ? 'P' : 'T';
   });
 }
 
@@ -1296,7 +1296,7 @@ function alHablar() { autoBloqueoHasta = Math.max(autoBloqueoHasta, performance.
 function alRecibir() { autoBloqueoHasta = Math.max(autoBloqueoHasta, performance.now() + 2500); }
 
 // ===== MICRÓFONO: una pareja dice "punto" y la otra dice "tanto" =====
-// La pareja del lado de este mando dice "punto" (letra P junto a sus nombres); la del otro lado dice "tanto" (letra T).
+// La pareja A dice "punto" (letra P junto a sus nombres) y la pareja B dice "tanto" (letra T), todo el partido.
 // Así no hace falta adivinar quién habla por el volumen: cada palabra suma a su pareja.
 // Usa el reconocimiento de voz del navegador (Chrome). Con cada frase se muestra lo que ha oído.
 let micActivo = false, micRec = null, micSesion = 0, micContadas = {}, micTextoAviso = null, micErrores = 0;
@@ -1313,8 +1313,9 @@ function pintarMic() {
   $('botonMic').setAttribute('aria-pressed', micActivo ? 'true' : 'false');
 }
 
-// Qué dice cada pareja ahora mismo
-function palabraDe(pareja) { return pareja === parejaActual() ? 'punto' : 'tanto'; }
+// Cada pareja tiene su palabra durante todo el partido y no cambia en el cambio de cancha:
+// la pareja A dice "punto" y la pareja B dice "tanto".
+function palabraDe(pareja) { return pareja === 'A' ? 'punto' : 'tanto'; }
 
 // Distancia de edición (para aceptar "pinto", "punta", "junto"... como "punto")
 function distancia(a, b) {
@@ -1334,9 +1335,11 @@ function alternarOido() { verOido = !verOido; guardarLocal('oidoPadel', verOido 
 function oirPalabra(palabra, clave) {
   if (micContadas[clave]) return;           // una frase cuenta una sola vez aunque llegue en trozos
   micContadas[clave] = true;
-  const mia = parejaActual();
-  const pareja = palabra === 'punto' ? mia : otro(mia);
-  puntoAuto('voz', pareja);
+  const pareja = palabra === 'punto' ? 'A' : 'B';
+  // Los dos mandos oyen a las dos parejas: el mando B espera un poco para no sumar el mismo punto dos veces
+  // (si el mando A ya lo sumó, el aviso le llega y el bloqueo común lo descarta)
+  if (PAREJA === 'B') setTimeout(() => puntoAuto('voz', pareja), 900);
+  else puntoAuto('voz', pareja);
 }
 
 function arrancarReconocimiento() {

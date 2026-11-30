@@ -37,6 +37,7 @@
   #listaMenu .reiniciar { color: #ff6b6b; }
 
   /* ===== Ventanas (nombres y saque) ===== */
+  .equipo .pal { font-size: min(2.4vh, 1.5vw) !important; line-height: 1.2 !important; text-transform: none; padding-left: .2vw; letter-spacing: .22em; color: #8dff00; opacity: .85; margin-top: .6vh; font-weight: 700; }
   .ventana { position: fixed; inset: 0; background: rgba(2,8,23,.95); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; z-index: 30; overflow: auto; }
   .ventana.abierto { display: flex; }
   .ventana h2 { margin: 0 0 6px; color: var(--verde); letter-spacing: 3px; text-shadow: 0 0 10px var(--verde); font-size: 1.6rem; }
@@ -159,6 +160,7 @@
     <div class="equipo" onclick="accionPunto('A')">
       <div id="nA0"><i class="bola"></i><span></span></div>
       <div id="nA1"><i class="bola"></i><span></span></div>
+      <div class="pal">DICE «PUNTO»</div>
     </div>
     <div class="punto" id="puntosA" onclick="accionPunto('A')"><span>0</span></div>
     <div class="sets" id="setsA"></div>
@@ -166,6 +168,7 @@
     <div class="equipo" onclick="accionPunto('B')">
       <div id="nB0"><i class="bola"></i><span></span></div>
       <div id="nB1"><i class="bola"></i><span></span></div>
+      <div class="pal">DICE «TANTO»</div>
     </div>
     <div class="punto" id="puntosB" onclick="accionPunto('B')"><span>0</span></div>
     <div class="sets" id="setsB"></div>
@@ -186,7 +189,6 @@
     <button onclick="cerrarListaMenu(); abrirSaque(1)">QUIÉN SACA</button>
     <button id="botonCambio" onclick="alternarCambio(); cerrarListaMenu()">CAMBIO DE CANCHA: SÍ</button>
     <button id="botonVoz" onclick="alternarVoz(); cerrarListaMenu()">VOZ: SÍ</button>
-    <button id="botonPista" onclick="cerrarListaMenu(); abrirPista()">PISTA · CAMBIAR</button>
     <button id="botonPantalla" onclick="pantallaCompleta(); cerrarListaMenu()">PANTALLA COMPLETA</button>
     <button onclick="deshacer(); cerrarListaMenu()">DESHACER</button>
     <button class="reiniciar" onclick="cerrarListaMenu(); reiniciar()">REINICIAR</button>
@@ -234,6 +236,9 @@ const PISTAS = 5;                                    // cada pista tiene su prop
 function rutaDe(n) { return DB_URL + '/pistas/' + n + '/partido.json'; }
 let PISTA = parseInt(leerLocal('pistaPadel'), 10) || 0;
 if (PISTA < 1 || PISTA > PISTAS) PISTA = 0;
+if (PISTA && !document.getElementById('chipPista')) PISTA = 0;      // el marcador no elige pista: sigue la que le asignen los mandos
+let idAparato = leerLocal('idPadel');
+if (!idAparato) { idAparato = Math.random().toString(36).slice(2, 10); guardarLocal('idPadel', idAparato); }
 let RUTA = PISTA ? rutaDe(PISTA) : '';
 const ESCALA = [0, 15, 30, 40];
 const NOMBRES_DEF = { A: ['Jugador 1', 'Jugador 2'], B: ['Jugador 3', 'Jugador 4'] };
@@ -249,7 +254,7 @@ function nombresIniciales() {
 // ini = hora (ms) en que empezó el partido, la comparten todos los aparatos
 function partidoNuevo(nombres, cc) {
   return { v: 0, pts: {A: 0, B: 0}, juegos: {A: 0, B: 0}, sets: {A: 0, B: 0},
-           saque: null, tb: false, cambio: false, lados: 0, hist: [], ant: [], ini: 0,
+           saque: null, tb: false, cambio: false, lados: 0, hist: [], ant: [], ini: 0, gan: '',
            nombres: nombres, cc: cc, msg: '', dicho: '' };
 }
 
@@ -269,6 +274,7 @@ function normalizar(d) {
   r.cambio = !!d.cambio;
   r.lados = d.lados || 0;
   r.ini = d.ini || 0;
+  r.gan = d.gan === 'A' || d.gan === 'B' ? d.gan : '';
   r.ant = Array.isArray(d.ant) ? d.ant : (d.ant ? Object.values(d.ant) : []);
   r.hist = Array.isArray(d.hist) ? d.hist : (d.hist ? Object.values(d.hist) : []);
   r.nombres = { A: nom(d.nombres && d.nombres.A, NOMBRES_DEF.A), B: nom(d.nombres && d.nombres.B, NOMBRES_DEF.B) };
@@ -327,7 +333,7 @@ function sacador() {
 
 // ===== Jugadas =====
 function instantanea() {
-  return JSON.stringify({ pts: S.pts, juegos: S.juegos, sets: S.sets, saque: S.saque, tb: S.tb, cambio: S.cambio, lados: S.lados, ant: S.ant });
+  return JSON.stringify({ pts: S.pts, juegos: S.juegos, sets: S.sets, saque: S.saque, tb: S.tb, cambio: S.cambio, lados: S.lados, ant: S.ant, gan: S.gan || '' });
 }
 
 function terminar(msg, dicho) {
@@ -348,6 +354,7 @@ function cambiar() {
 }
 
 function accionPunto(p) {
+  if (S.gan) return;                          // partido terminado: ya no se suman puntos
   S.hist.push(instantanea());
   if (S.hist.length > MAX_HIST) S.hist.shift();
   if (!S.ini) S.ini = Date.now();            // por si nadie eligió quién saca: empieza con el primer punto
@@ -381,6 +388,14 @@ function accionPunto(p) {
       msg = 'SET ' + nombrePareja(p).toUpperCase();
       dicho = 'Set ' + nombrePareja(p) + '. Sets, ' + S.sets.A + ' ' + S.sets.B;
       if (total % 2 === 1) cambio = true;
+      if (S.sets[p] >= 2) {
+        // Gana el partido (al mejor de tres sets): cartel de ganador y la pista queda libre
+        S.gan = p;
+        msg = 'GANADOR';
+        dicho = 'Ganador ' + nombrePareja(p) + '. Fin del partido';
+        cambio = false;
+        liberarPista();
+      }
     } else if (jp === 6 && jq === 6) {
       // Seis iguales: último juego decisivo
       S.tb = true;
@@ -403,7 +418,9 @@ function accionPunto(p) {
 
 function deshacer() {
   if (!S.hist.length) return;
+  const teniaGanador = !!S.gan;
   Object.assign(S, JSON.parse(S.hist.pop()));
+  if (teniaGanador && !S.gan) retomarPista();   // se anuló el último punto: la pista vuelve a estar ocupada
   terminar('', 'Anulado. ' + frasePuntos());
 }
 
@@ -445,7 +462,7 @@ function enviar() {
   enviando = true;
   pendiente = false;
   fetch(RUTA, { method: 'PUT', body: JSON.stringify(S) })
-    .then(r => { if (!r.ok) throw new Error('http'); conexion(true); })
+    .then(r => { if (!r.ok) throw new Error('http'); conexion(true); tocarLock(); })
     .catch(() => conexion(false))
     .then(() => { enviando = false; if (pendiente) enviar(); });
 }
@@ -454,6 +471,7 @@ function enviar() {
 function arranque() {
   if (arrancado || !PISTA) return;
   arrancado = true;
+  if (esMarcador()) return;                     // el marcador solo refleja lo que digan los mandos
   if (!S.saque) abrirSaque(1);
 }
 
@@ -554,9 +572,11 @@ function conectarLogo() {
 
 function iniciarMotor() {
   refrescar();
-  if (PISTA) conectar(); else abrirPista();
+  if (esMarcador()) { vigilarMarcador(); setInterval(vigilarMarcador, 5000); }
+  else if (PISTA) conectar(); else abrirPista();
   conectarLogo();
-  setInterval(() => { if (typeof alTick === 'function') alTick(); }, 500);
+  setInterval(() => { if (typeof alTick === 'function') alTick(); pintarGanador(); }, 500);
+  if (!esMarcador()) { setInterval(() => vigilarPista(false), 30000); setTimeout(() => vigilarPista(false), 2500); }
   setTimeout(arranque, 4000);   // sin conexión: se juega igualmente en local
 }
 
@@ -622,6 +642,7 @@ function guardarNombres() {
   guardarLocal('nombresPadel', JSON.stringify(S.nombres));
   $('menu').classList.remove('abierto');
   cambiar();
+  if (!S.saque && PISTA && !esMarcador()) abrirSaque(1);
 }
 
 // ----- Quién saca -----
@@ -669,10 +690,83 @@ function elegirSaque(paso, p, j) {
 
 
 // ----- Pista: cada pista tiene su propio partido (hasta 5) -----
-function abrirPista() {
+// El mando A o el mando B elige la pista y los nombres al empezar. El marcador no elige: muestra la pista que le asignan los mandos.
+// Mientras hay partido, la pista tiene un solo mando A y un solo mando B (el otro mando puede entrar, un tercero no).
+// Se libera cuando termina el partido (cartel de ganador) o tras 20 minutos sin actividad.
+const LIBRE_MS = 20 * 60 * 1000;
+let ultimoLock = 0;
+function esMarcador() { return !document.getElementById('chipPista'); }
+function miRol() { return PAREJA; }                                  // 'A' o 'B' (solo en los mandos)
+function rutaLock(n) { return DB_URL + '/pistas/' + n + '/lock.json'; }
+function leerLock(n) { return fetch(rutaLock(n)).then(r => { if (!r.ok) throw new Error('http'); return r.json(); }); }
+function guardarLock(n, o) { return fetch(rutaLock(n), { method: 'PUT', body: JSON.stringify(o) }).then(r => { if (!r.ok) throw new Error('http'); }); }
+// lock = { t: última actividad, A: aparato del mando A, B: aparato del mando B }
+function lockLibre(l) { return !l || l.libre || !l.t || (Date.now() - l.t > LIBRE_MS); }
+function lockMio(l) { const o = {}; o.t = Date.now(); o[miRol()] = idAparato; return o; }
+
+// Cada cambio guardado cuenta como actividad (como mucho cada 30 s)
+function tocarLock() {
+  if (esMarcador() || !PISTA || S.gan) return;
+  if (Date.now() - ultimoLock < 30000) return;
+  vigilarPista(true);
+}
+
+function liberarPista() {
+  if (!PISTA) return;
+  guardarLock(PISTA, { libre: true, t: 0 }).catch(() => {});
+}
+
+// Se anuló el punto del final: si nadie la ha cogido, la pista vuelve a ser de este partido
+function retomarPista() {
+  if (!PISTA || esMarcador()) return;
+  const n = PISTA;
+  leerLock(n).then(l => { if (lockLibre(l)) guardarLock(n, lockMio()); }).catch(() => {});
+}
+
+// Mando: comprueba que sigue siendo el suyo; con actividad renueva los 20 minutos
+function vigilarPista(actividad) {
+  if (esMarcador() || !PISTA || S.gan) return;
+  const n = PISTA, rol = miRol();
+  leerLock(n).then(l => {
+    if (n !== PISTA || S.gan) return;
+    if (lockLibre(l)) { ultimoLock = Date.now(); guardarLock(n, lockMio()); return; }   // caducada o vacía: vuelve a ser suya
+    if (l[rol] && l[rol] !== idAparato) { perderPista('YA HAY OTRO MANDO ' + rol + ' EN ESTA PISTA'); return; }
+    const o = { t: actividad ? Date.now() : l.t };
+    if (!l[rol]) { o[rol] = idAparato; }
+    if (actividad || !l[rol]) {
+      ultimoLock = Date.now();
+      const nuevo = Object.assign({}, l, o);
+      guardarLock(n, nuevo);
+    }
+  }).catch(() => {});
+}
+
+function perderPista(aviso) {
+  if (esPartido) { try { esPartido.close(); } catch (e) {} esPartido = null; }
+  guardarLocal('pistaPadel', '');
+  PISTA = 0; RUTA = ''; arrancado = false;
+  S = partidoNuevo(nombresIniciales(), S.cc);
+  refrescar();
+  abrirPista(aviso || 'ELIGE PISTA');
+}
+
+function textoPistaMsg(t) {
+  let m = $('msgPista');
+  if (!m) {
+    m = document.createElement('p');
+    m.id = 'msgPista';
+    m.style.cssText = 'margin:0;color:#ffd24a;font-weight:700;letter-spacing:1px;text-align:center;min-height:1.2em';
+    $('opcionesPista').parentNode.insertBefore(m, $('opcionesPista'));
+  }
+  m.textContent = t || '';
+}
+
+function abrirPista(aviso) {
   const caja = $('opcionesPista');
   caja.innerHTML = '';
   caja.style.gridTemplateColumns = 'repeat(5, 1fr)';
+  textoPistaMsg(aviso || '');
+  const botones = [];
   for (let n = 1; n <= PISTAS; n++) {
     const b = document.createElement('button');
     b.textContent = n;
@@ -680,25 +774,145 @@ function abrirPista() {
     if (n === PISTA) { b.style.background = '#8dff00'; b.style.color = '#000'; }
     b.onclick = () => elegirPista(n);
     caja.appendChild(b);
+    botones.push(b);
   }
   $('cancelarPista').style.display = PISTA ? '' : 'none';   // la primera vez hay que elegir una
   $('ventanaPista').classList.add('abierto');
+  // Marca las pistas que ya tienen su mando de este lado (A o B) ocupado por otro aparato
+  botones.forEach((b, i) => leerLock(i + 1).then(l => {
+    if (lockLibre(l) || (i + 1) === PISTA) return;
+    const rol = miRol(), ocupada = l[rol] && l[rol] !== idAparato;
+    b.innerHTML = (i + 1) + '<small style="display:block;font-size:.8rem;letter-spacing:1px;color:#ffd24a">' + (ocupada ? 'OCUPADA' : 'EN JUEGO') + '</small>';
+    b.style.opacity = ocupada ? '.55' : '.9';
+  }).catch(() => {}));
 }
 
 function cerrarPista() { $('ventanaPista').classList.remove('abierto'); }
 
 function elegirPista(n) {
-  if (n === PISTA) { cerrarPista(); return; }
-  PISTA = n;
+  if (n === PISTA && !S.gan) { cerrarPista(); return; }
+  textoPistaMsg('COMPROBANDO...');
+  const rol = miRol();
+  leerLock(n).then(l => {
+    if (lockLibre(l)) return tomarPista(n);                      // libre: partido nuevo
+    if (l[rol] && l[rol] !== idAparato) { textoPistaMsg('PISTA OCUPADA · YA HAY UN MANDO ' + rol + ' EN ELLA'); return; }
+    const nuevo = Object.assign({}, l); nuevo[rol] = idAparato;  // el otro mando entra en el partido que ya está en marcha
+    return guardarLock(n, nuevo).then(() => entrarPista(n, null));
+  }).catch(() => textoPistaMsg('SIN CONEXIÓN · INTÉNTALO DE NUEVO'));
+}
+
+// Pista libre: este mando la reserva y empieza un partido limpio
+function tomarPista(n) {
+  return fetch(rutaDe(n)).then(r => r.json()).catch(() => null).then(d => {
+    const v0 = (d && d.v) || 0;
+    return guardarLock(n, lockMio()).then(() => {
+      entrarPista(n, { v0 });
+      abrirNombres();                                            // al empezar: nombres y luego quién saca
+    });
+  });
+}
+
+function entrarPista(n, nuevo) {
+  const antes = PISTA;
+  if (antes && antes !== n) leerLock(antes).then(l => { if (l && l[miRol()] === idAparato) { delete l[miRol()]; guardarLock(antes, l); } }).catch(() => {});
+  PISTA = n; ultimoLock = Date.now();
   guardarLocal('pistaPadel', String(n));
   RUTA = rutaDe(n);
   if (esPartido) { try { esPartido.close(); } catch (e) {} esPartido = null; }
   S = partidoNuevo(nombresIniciales(), S.cc);   // el partido de esta pista llegará de Firebase
-  enviando = false; pendiente = false; arrancado = false;
+  enviando = false; pendiente = false; arrancado = !!nuevo;
+  if (nuevo) S.v = nuevo.v0 + 1;                 // partido limpio, por encima de lo que hubiera guardado
   cerrarPista();
   refrescar();
   conectar();
-  setTimeout(arranque, 4000);
+  if (nuevo) publicar(); else setTimeout(arranque, 4000);
+}
+
+function ventanaDinamica(id) {
+  let w = document.getElementById(id);
+  if (!w) { w = document.createElement('div'); w.id = id; w.className = 'ventana'; document.body.appendChild(w); }
+  w.innerHTML = '';
+  return w;
+}
+function elemento(tag, texto, css) { const e = document.createElement(tag); if (texto) e.textContent = texto; if (css) e.style.cssText = css; return e; }
+
+// ----- Marcador: sigue la pista que le asignen los mandos -----
+let ultimoFinMarc = 0, claveMarc = '';
+function ocultarVentanaMarc() { ['ventanaEspera', 'ventanaMarcPistas'].forEach(id => { const w = document.getElementById(id); if (w) w.classList.remove('abierto'); }); claveMarc = ''; }
+
+function conectarMarcador(n) {
+  ocultarVentanaMarc();
+  PISTA = n; RUTA = rutaDe(n);
+  if (esPartido) { try { esPartido.close(); } catch (e) {} esPartido = null; }
+  S = partidoNuevo(nombresIniciales(), S.cc);
+  enviando = false; pendiente = false; arrancado = true;
+  refrescar(); conectar();
+}
+
+function soltarMarcador() {
+  if (esPartido) { try { esPartido.close(); } catch (e) {} esPartido = null; }
+  PISTA = 0; RUTA = ''; arrancado = false; ultimoFinMarc = 0;
+  S = partidoNuevo(nombresIniciales(), S.cc);
+  refrescar();
+}
+
+function vigilarMarcador() {
+  Promise.all([1, 2, 3, 4, 5].map(n => leerLock(n).catch(() => undefined))).then(ls => {
+    if (ls.every(x => x === undefined)) return;                  // sin conexión: no se cambia nada
+    const enUso = [];
+    ls.forEach((l, i) => { if (l && !lockLibre(l)) enUso.push(i + 1); });
+    if (S.gan && !ultimoFinMarc) ultimoFinMarc = Date.now();
+    if (!S.gan) ultimoFinMarc = 0;
+    // Se queda en su pista mientras esté en uso, y 5 minutos con el cartel de ganador
+    if (PISTA && (enUso.indexOf(PISTA) >= 0 || (S.gan && Date.now() - ultimoFinMarc < 5 * 60000))) { ocultarVentanaMarc(); return; }
+    if (PISTA) soltarMarcador();
+    if (enUso.length === 1) { conectarMarcador(enUso[0]); return; }
+    if (!enUso.length) {
+      if (claveMarc === 'espera') return;
+      claveMarc = 'espera';
+      const w = ventanaDinamica('ventanaEspera'); w.style.zIndex = '20';
+      w.appendChild(elemento('h2', 'ESPERANDO PARTIDO'));
+      w.appendChild(elemento('p', 'La pista se elige desde el mando A o el mando B al empezar el partido.', 'margin:0;color:#cfd9ee;text-align:center;max-width:28em;line-height:1.4'));
+      w.classList.add('abierto');
+      return;
+    }
+    // Varias pistas en juego a la vez: este marcador necesita saber cuál mostrar
+    const clave = 'varias' + enUso.join(',');
+    if (claveMarc === clave) return;
+    claveMarc = clave;
+    const w = ventanaDinamica('ventanaMarcPistas'); w.style.zIndex = '20';
+    w.appendChild(elemento('h2', 'HAY VARIAS PISTAS EN JUEGO'));
+    w.appendChild(elemento('p', '¿CUÁL MUESTRA ESTE MARCADOR?', 'margin:0;color:#9db0d0;letter-spacing:2px;font-weight:700'));
+    const caja = elemento('div', '', 'display:flex;gap:12px;flex-wrap:wrap;justify-content:center');
+    enUso.forEach(n => { const b = elemento('button', String(n), 'font-size:2.6rem;padding:14px 30px;background:#0a1530;color:#fff;border:2px solid #8dff00;border-radius:14px;font-family:inherit;cursor:pointer'); b.onclick = () => conectarMarcador(n); caja.appendChild(b); });
+    w.appendChild(caja);
+    w.classList.add('abierto');
+  });
+}
+
+// ----- Cartel de ganador (marcador y mandos) -----
+let cartelCerradoV = -1;
+function pintarGanador() {
+  let c = document.getElementById('cartelGanador');
+  if (!S.gan || cartelCerradoV === S.v) { if (c) c.remove(); return; }
+  const clave = S.gan + '|' + S.v + '|' + nombrePareja(S.gan);
+  if (c && c.dataset.k === clave) return;
+  if (c) c.remove();
+  c = document.createElement('div');
+  c.id = 'cartelGanador'; c.className = 'ventana abierto'; c.dataset.k = clave;
+  c.style.zIndex = '60';
+  c.style.background = 'radial-gradient(ellipse at center, rgba(10,40,20,.97), rgba(2,8,23,.98))';
+  c.appendChild(elemento('p', 'FIN DEL PARTIDO', 'margin:0;color:#9db0d0;letter-spacing:.35em;font-weight:700;font-size:min(3.2vh,4vw)'));
+  c.appendChild(elemento('div', 'GANADOR', 'font-size:min(17vh,17vw);font-weight:900;letter-spacing:.06em;color:#8dff00;text-shadow:0 0 24px #8dff00;line-height:1.05;text-align:center'));
+  S.nombres[S.gan].forEach(nm => c.appendChild(elemento('div', nm, 'font-size:min(9vh,10vw);font-weight:800;color:#fff;text-align:center;line-height:1.15;text-transform:uppercase')));
+  c.appendChild(elemento('p', textoHistorial().join('   ·   '), 'margin:8px 0 0;color:#cfd9ee;font-weight:700;letter-spacing:.12em;font-size:min(4vh,5vw)'));
+  c.appendChild(elemento('p', 'LA PISTA ' + PISTA + ' YA ESTÁ LIBRE', 'margin:4px 0 0;color:#ffd24a;letter-spacing:.2em;font-weight:700;font-size:min(2.8vh,3.6vw)'));
+  if (!esMarcador()) {
+    const b = elemento('button', 'NUEVO PARTIDO'); b.className = 'cerrar';
+    b.onclick = () => { cartelCerradoV = S.v; c.remove(); abrirPista(); };
+    c.appendChild(b);
+  }
+  document.body.appendChild(c);
 }
 
 function cerrarSaque() { $('ventanaSaque').classList.remove('abierto'); }
