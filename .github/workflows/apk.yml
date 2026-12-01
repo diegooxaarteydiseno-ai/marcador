@@ -45,7 +45,7 @@ jobs:
         run: |
           npm install
           # Voz nativa: el WebView de Android no trae speechSynthesis
-          npm install --legacy-peer-deps @capacitor-community/text-to-speech
+          npm install --legacy-peer-deps @capacitor-community/text-to-speech@4.1.1
           npx cap add android
           npx cap sync android
           echo "--- Plugins detectados ---"
@@ -110,7 +110,6 @@ jobs:
               redondo = im.convert('RGBA')
               redondo.putalpha(mascara)
               redondo.save(f'{ruta}/ic_launcher_round.png')
-          # Se quita el icono adaptable de Capacitor para que se use el logo tal cual
           shutil.rmtree(f'{base}/mipmap-anydpi-v26', ignore_errors=True)
           PY
 
