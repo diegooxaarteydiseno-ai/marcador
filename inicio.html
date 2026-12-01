@@ -105,50 +105,25 @@
   </div>
 </div>
 
-<div id="intro" style="display:none">
-  <video id="video" src="intro.mp4" playsinline preload="auto"></video>
-  <button id="saltar" type="button">SALTAR</button>
-</div>
-
 <script>
 // En la web el tablero es index.html; en la APK esta pantalla ocupa index.html y el tablero se llama marcador.html
 if (/inicio\.html?$/i.test(location.pathname)) document.getElementById('bMarcador').href = 'index.html';
 
 // ----- Horizontal (como el resto de la app) -----
-try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) {}
-document.addEventListener('click', () => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }, { once: true });
-
-// ----- Introducción: una vez cada vez que se abre la app -----
-(function () {
-  const intro = document.getElementById('intro'), video = document.getElementById('video');
-  let visto = false;
-  try { visto = sessionStorage.getItem('introPadel') === '1'; } catch (e) {}
-  if (visto) return;
-
-  let cerrada = false;
-  function cerrar() {
-    if (cerrada) return;
-    cerrada = true;
-    try { sessionStorage.setItem('introPadel', '1'); } catch (e) {}
-    try { video.pause(); } catch (e) {}
-    intro.classList.add('fuera');
-    setTimeout(() => { intro.style.display = 'none'; }, 700);
+try {
+  if (screen.orientation && screen.orientation.lock) {
+    screen.orientation.lock('landscape').catch(() => {});
   }
+} catch (e) {}
 
-  intro.style.display = 'flex';
-  document.getElementById('saltar').onclick = cerrar;
-  video.addEventListener('ended', cerrar);
-  video.addEventListener('error', cerrar);                 // si el vídeo no carga, se pasa directo a la pantalla de inicio
-  setTimeout(cerrar, 15000);                               // seguridad: nunca se queda atascada
-
-  // Con sonido; si el navegador no deja reproducir con sonido sin tocar, se reproduce mudo
-  const p = video.play();
-  if (p && p.catch) p.catch(() => {
-    video.muted = true;
-    const q = video.play();
-    if (q && q.catch) q.catch(cerrar);
-  });
-})();
+document.addEventListener('click', () => {
+  try {
+    screen.orientation.lock('landscape').catch(() => {});
+  } catch (e) {}
+}, { once: true });
 </script>
+
+<script src="intro.js"></script>
+
 </body>
 </html>
