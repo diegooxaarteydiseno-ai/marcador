@@ -298,6 +298,22 @@ const PAREJA = 'A';
 const VOZ_DEFECTO = false;   // en los mandos la voz empieza apagada (habla el marcador); se activa desde el menú
 // =========================================
 
+// ===== APK (Capacitor): voz y micrófono nativos =====
+// En el navegador (Chrome) se usa speechSynthesis / SpeechRecognition como siempre.
+// Dentro de la APK el WebView no los trae, así que se usan los plugins nativos de Android.
+const NATIVO = !!(window.Capacitor && typeof Capacitor.isNativePlatform === 'function' && Capacitor.isNativePlatform());
+const _plugs = {};
+function plug(nombre) {
+  if (_plugs[nombre] !== undefined) return _plugs[nombre];
+  let p = null;
+  try {
+    if (Capacitor.Plugins && Capacitor.Plugins[nombre]) p = Capacitor.Plugins[nombre];
+    else if (typeof Capacitor.registerPlugin === 'function') p = Capacitor.registerPlugin(nombre);
+  } catch (e) {}
+  _plugs[nombre] = p;
+  return p;
+}
+
 // ===== MOTOR COMPARTIDO: marcador y mandos usan exactamente este código =====
 // El partido vive en Firebase (/partido). Cada aparato aplica la jugada, y la envía.
 // El logo personalizado vive aparte (/logo) para no reenviarlo en cada punto.
@@ -361,7 +377,14 @@ function normalizar(d) {
 
 // ===== Voz (el aparato habla) =====
 function hablar(texto) {
-  if (!vozActiva || !texto || typeof speechSynthesis === 'undefined') return;
+  if (!vozActiva || !texto) return;
+  if (NATIVO) {                                       // APK: voz de Android
+    if (typeof alHablar === 'function') alHablar();   // el micrófono no debe oír esta voz
+    const T = plug('TextToSpeech');
+    if (T) { try { T.speak({ text: texto, lang: 'es-ES', rate: 1.0, pitch: 1.0, volume: 1.0 }).catch(() => {}); } catch (e) {} }
+    return;
+  }
+  if (typeof speechSynthesis === 'undefined') return;
   try {
     if (typeof alHablar === 'function') alHablar();   // el micrófono no debe oír esta voz
     speechSynthesis.cancel();
@@ -1006,7 +1029,10 @@ function alternarCambio() {
 function alternarVoz() {
   vozActiva = !vozActiva;
   guardarLocal('vozPadel', vozActiva ? 'si' : 'no');
-  if (!vozActiva && typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
+  if (!vozActiva) {
+    if (NATIVO) { try { plug('TextToSpeech').stop(); } catch (e) {} }
+    else if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
+  }
   pintarMenu();
 }
 

@@ -2,28 +2,153 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>Marcador de pádel</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Padel Pulse</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; margin: 0; }
-  body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 20px; background: #000; color: #fff; font-family: 'Arial Black', Arial, sans-serif; text-align: center; }
-  .logo { width: 90px; height: 90px; border-radius: 50%; object-fit: cover; }
-  h1 { margin: 0 0 8px; font-size: 1.6rem; letter-spacing: 3px; }
-  a { display: block; width: 100%; max-width: 420px; padding: 26px 10px; border-radius: 20px; color: #fff; text-decoration: none; font-size: 1.7rem; letter-spacing: 2px; }
-  a:active { transform: scale(0.98); }
-  .m { background: #333; }
-  .a { background: #ff2a2a; }
-  .b { background: #2a8bff; }
-  small { color: #888; font-size: 0.85rem; }
+  :root {
+    --fondo: #020817; --fondo2: #071a3d;
+    --verde: #8dff00; --blanco: #fff;
+    --tipo: 'Barlow Condensed', 'Roboto Condensed', 'Arial Narrow', Impact, sans-serif;
+  }
+  body { background: #000; color: var(--blanco); font-family: var(--tipo); text-align: center; overflow: hidden; }
+
+  /* ===== Panel principal (mismo azul oscuro y borde verde del marcador) ===== */
+  .panel {
+    position: fixed; inset: 6px; display: flex; align-items: center; justify-content: center; gap: 5vw;
+    padding: 3vh 4vw; overflow: hidden;
+    background:
+      radial-gradient(120% 90% at 50% 0%, #0c2a63 0%, rgba(12,42,99,0) 60%),
+      linear-gradient(180deg, var(--fondo2) 0%, var(--fondo) 70%);
+    border: 4px solid var(--verde); border-radius: 22px;
+    box-shadow: 0 0 8px var(--verde), 0 0 26px rgba(141,255,0,.5), inset 0 0 28px rgba(141,255,0,.18), inset 0 0 70px rgba(0,0,0,.65);
+  }
+  .panel::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(115deg, rgba(141,255,0,0) 0 38px, rgba(141,255,0,.035) 38px 40px); }
+  .panel::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(160deg, rgba(255,255,255,.08) 0%, rgba(255,255,255,0) 32%); }
+
+  .marca { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; flex: 0 1 38%; min-width: 0; }
+  .logo { width: min(38vh, 26vw); height: min(38vh, 26vw); border-radius: 50%; object-fit: cover; border: 4px solid var(--verde);
+    box-shadow: 0 0 14px rgba(141,255,0,.7), 0 0 40px rgba(141,255,0,.35); animation: respira 3.2s ease-in-out infinite; }
+  @keyframes respira { 0%, 100% { box-shadow: 0 0 14px rgba(141,255,0,.7), 0 0 40px rgba(141,255,0,.3); } 50% { box-shadow: 0 0 22px rgba(141,255,0,.95), 0 0 60px rgba(141,255,0,.5); } }
+  h1 { margin: 0; line-height: .9; font-weight: 800; font-style: italic; text-transform: uppercase; font-size: min(15vh, 9vw); letter-spacing: .01em; text-shadow: 0 3px 0 rgba(0,0,0,.6); }
+  h1 span { display: block; color: var(--verde); text-shadow: 0 0 18px rgba(141,255,0,.65), 0 3px 0 rgba(0,0,0,.6); }
+  .lema { font-size: min(3.4vh, 2.2vw); font-weight: 700; letter-spacing: .32em; color: #9db0d0; text-transform: uppercase; }
+
+  .botones { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 2.4vh; flex: 0 1 50%; min-width: 0; }
+  .boton { display: flex; align-items: center; gap: 2.4vw; width: 100%; padding: 2.2vh 2.6vw; border-radius: 16px; text-decoration: none; color: var(--blanco);
+    border: 3px solid var(--verde); text-align: left; cursor: pointer;
+    background: linear-gradient(180deg, rgba(255,255,255,.12) 0%, rgba(255,255,255,.03) 48%, rgba(0,0,0,.25) 52%, rgba(0,0,0,.35) 100%), #06122e;
+    box-shadow: 0 .8vh 1.8vh rgba(0,0,0,.65), 0 0 12px rgba(141,255,0,.35), inset 0 0 14px rgba(141,255,0,.12);
+    transition: transform .12s, box-shadow .12s, background-color .12s; }
+  .boton:active { transform: translateY(2px) scale(.985); background-color: #123a12;
+    box-shadow: 0 .3vh .8vh rgba(0,0,0,.7), 0 0 26px rgba(141,255,0,.9), inset 0 0 22px rgba(141,255,0,.4); }
+  .icono { flex: none; display: grid; place-items: center; width: min(11vh, 8vw); height: min(11vh, 8vw); border-radius: 14px; background: var(--verde); color: #000;
+    font-weight: 800; font-size: min(7.5vh, 5.4vw); line-height: 1; box-shadow: 0 0 14px rgba(141,255,0,.6); }
+  .icono svg { width: 62%; height: 62%; }
+  .texto b { display: block; font-size: min(7.6vh, 5vw); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; line-height: 1; }
+  .texto small { display: block; margin-top: .6vh; font-size: min(3.2vh, 2.1vw); font-weight: 600; letter-spacing: .12em; color: #9db0d0; text-transform: uppercase; }
+  .flecha { margin-left: auto; flex: none; color: var(--verde); font-size: min(7vh, 4.6vw); font-weight: 800; text-shadow: 0 0 10px rgba(141,255,0,.7); }
+
+  @media (orientation: portrait) {
+    .panel { flex-direction: column; gap: 3vh; padding: 4vh 6vw; }
+    .marca { flex: none; }
+    .logo { width: min(26vh, 52vw); height: min(26vh, 52vw); }
+    h1 { font-size: min(9vh, 17vw); }
+    .lema { font-size: min(2.4vh, 4vw); }
+    .botones { flex: none; width: 100%; }
+    .icono { width: min(9vh, 17vw); height: min(9vh, 17vw); font-size: min(6vh, 11vw); }
+    .texto b { font-size: min(5vh, 8.4vw); white-space: nowrap; }
+    .texto small { font-size: min(2.1vh, 3.3vw); letter-spacing: .08em; }
+    .boton { gap: 4vw; padding: 2vh 4vw; }
+    .flecha { font-size: min(5vh, 9vw); }
+  }
+
+  /* ===== Introducción en vídeo ===== */
+  #intro { position: fixed; inset: 0; z-index: 100; background: #000; display: flex; align-items: center; justify-content: center; transition: opacity .6s ease; }
+  #intro.fuera { opacity: 0; pointer-events: none; }
+  #intro video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+  #saltar { position: absolute; right: 18px; bottom: 18px; padding: 10px 22px; border-radius: 999px; border: 2px solid var(--verde); background: rgba(0,0,0,.6); color: var(--verde);
+    font-family: inherit; font-weight: 800; font-size: 1.15rem; letter-spacing: .2em; cursor: pointer; box-shadow: 0 0 12px rgba(141,255,0,.5); }
+  #saltar:active { background: rgba(141,255,0,.25); }
 </style>
 </head>
 <body>
-  <img class="logo" src="logo.jpg" alt="Logo" onerror="this.style.display='none'">
-  <h1>¿QUÉ QUIERES USAR?</h1>
-  <a class="m" href="marcador.html">MARCADOR</a>
-  <a class="a" href="mandoA.html">MANDO PAREJA A</a>
-  <a class="b" href="mandoB.html">MANDO PAREJA B</a>
-  <small>Para volver aquí, usa el botón atrás del móvil</small>
+
+<div class="panel">
+  <div class="marca">
+    <img class="logo" id="logo" src="logo.jpg" alt="Padel Pulse" onerror="this.style.display='none'">
+    <h1>Padel<span>Pulse</span></h1>
+    <div class="lema">El marcador que juega contigo</div>
+  </div>
+
+  <div class="botones">
+    <a class="boton" id="bMarcador" href="marcador.html">
+      <span class="icono"><svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="13" rx="2"/><path d="M8 21h8M12 17.5V21"/></svg></span>
+      <span class="texto"><b>Marcador</b><small>Pantalla de la pista</small></span>
+      <span class="flecha">&rsaquo;</span>
+    </a>
+    <a class="boton" href="mandoA.html">
+      <span class="icono">A</span>
+      <span class="texto"><b>Mando A</b><small>Suma los puntos de la pareja A</small></span>
+      <span class="flecha">&rsaquo;</span>
+    </a>
+    <a class="boton" href="mandoB.html">
+      <span class="icono">B</span>
+      <span class="texto"><b>Mando B</b><small>Suma los puntos de la pareja B</small></span>
+      <span class="flecha">&rsaquo;</span>
+    </a>
+  </div>
+</div>
+
+<div id="intro" style="display:none">
+  <video id="video" src="intro.mp4" playsinline preload="auto"></video>
+  <button id="saltar" type="button">SALTAR</button>
+</div>
+
+<script>
+// En la web el tablero es index.html; en la APK esta pantalla ocupa index.html y el tablero se llama marcador.html
+if (/inicio\.html?$/i.test(location.pathname)) document.getElementById('bMarcador').href = 'index.html';
+
+// ----- Horizontal (como el resto de la app) -----
+try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) {}
+document.addEventListener('click', () => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }, { once: true });
+
+// ----- Introducción: una vez cada vez que se abre la app -----
+(function () {
+  const intro = document.getElementById('intro'), video = document.getElementById('video');
+  let visto = false;
+  try { visto = sessionStorage.getItem('introPadel') === '1'; } catch (e) {}
+  if (visto) return;
+
+  let cerrada = false;
+  function cerrar() {
+    if (cerrada) return;
+    cerrada = true;
+    try { sessionStorage.setItem('introPadel', '1'); } catch (e) {}
+    try { video.pause(); } catch (e) {}
+    intro.classList.add('fuera');
+    setTimeout(() => { intro.style.display = 'none'; }, 700);
+  }
+
+  intro.style.display = 'flex';
+  document.getElementById('saltar').onclick = cerrar;
+  video.addEventListener('ended', cerrar);
+  video.addEventListener('error', cerrar);                 // si el vídeo no carga, se pasa directo a la pantalla de inicio
+  setTimeout(cerrar, 15000);                               // seguridad: nunca se queda atascada
+
+  // Con sonido; si el navegador no deja reproducir con sonido sin tocar, se reproduce mudo
+  const p = video.play();
+  if (p && p.catch) p.catch(() => {
+    video.muted = true;
+    const q = video.play();
+    if (q && q.catch) q.catch(cerrar);
+  });
+})();
+</script>
 </body>
 </html>
