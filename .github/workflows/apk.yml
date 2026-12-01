@@ -9,6 +9,7 @@ on:
       - 'mandoA.html'
       - 'mandoB.html'
       - 'logo.jpg'
+      - 'intro.mp4'
       - 'package.json'
       - 'capacitor.config.json'
       - '.github/workflows/apk.yml'
@@ -38,19 +39,49 @@ jobs:
           cp index.html www/marcador.html
           cp mandoA.html mandoB.html www/
           cp logo.jpg www/ || true
+          cp intro.mp4 www/ || true
 
       - name: Instalar y crear proyecto Android
         run: |
           npm install
+          # Voz nativa: el WebView de Android no trae speechSynthesis
+          npm install --legacy-peer-deps @capacitor-community/text-to-speech
           npx cap add android
           npx cap sync android
+          echo "--- Plugins detectados ---"
+          npx cap ls android
 
       - name: Dar permisos de cámara y micrófono a la app
         run: |
           MANIFEST=android/app/src/main/AndroidManifest.xml
-          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <uses-feature android:name="android.hardware.microphone" android:required="false" />\n</manifest>#' "$MANIFEST"
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <uses-feature android:name="android.hardware.microphone" android:required="false" />\n    <queries>\n        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>\n    </queries>\n</manifest>#' "$MANIFEST"
           cat "$MANIFEST"
           grep -q "android.permission.CAMERA" "$MANIFEST"
+          grep -q "TTS_SERVICE" "$MANIFEST"
+
+      - name: Permitir audio sin toque previo en el WebView
+        run: |
+          F=$(find android/app/src/main/java -name MainActivity.java | head -n 1)
+          PKG=$(grep -m1 '^package' "$F")
+          cat > "$F" <<EOF
+          $PKG
+
+          import android.media.AudioManager;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onStart() {
+                  super.onStart();
+                  setVolumeControlStream(AudioManager.STREAM_MUSIC);
+                  if (getBridge() != null && getBridge().getWebView() != null) {
+                      getBridge().getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
+                  }
+              }
+          }
+          EOF
+          cat "$F"
+          grep -q "setMediaPlaybackRequiresUserGesture" "$F"
 
       - name: Poner nombre Padel Pulse a la app
         run: |
