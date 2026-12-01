@@ -8,6 +8,7 @@ on:
       - 'index.html'
       - 'mandoA.html'
       - 'mandoB.html'
+      - 'intro.js'
       - 'logo.jpg'
       - 'intro.mp4'
       - 'package.json'
@@ -38,6 +39,7 @@ jobs:
           cp inicio.html www/index.html
           cp index.html www/marcador.html
           cp mandoA.html mandoB.html www/
+          cp intro.js www/
           cp logo.jpg www/ || true
           cp intro.mp4 www/ || true
 
