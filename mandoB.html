@@ -1178,12 +1178,19 @@ const SENSIBILIDADES = {
   baja:  { oscuro: 0.40, cuanto: 0.50 }
 };
 
-function nuevoCam() { return { base: null, desde: 0, armado: true, calmaDesde: 0, hist: [] }; }
+// PALAS APRENDIDAS: palas claras que no oscurecen lo suficiente para la regla de arriba.
+// Se reconocen por su color comparado con el fondo. Esta lista solo AÑADE detecciones.
+// luz: el píxel es al menos algo más oscuro que el fondo; rojizo: más rojizo que el fondo; cuanto: parte de la imagen
+const PALAS = [
+  { nombre: 'Head Speed Motion (cobre rosado)', luz: 0.85, rojizo: 1.12, cuanto: 0.25 }
+];
+
+function nuevoCam() { return { baseR: null, histP: [], base: null, desde: 0, armado: true, calmaDesde: 0, hist: [] }; }
 
 // Procesa un fotograma. lum = luz de cada píxel (+1). Devuelve { frac, cubierto, disparo, lento, subida }
-function pasoCam(C, lum, ahora, cfg) {
+function pasoCam(C, lum, ahora, cfg, roj) {
   const n = lum.length;
-  if (!C.base) { C.base = Float32Array.from(lum); return { frac: 0, cubierto: false, disparo: false, lento: false, subida: 0 }; }
+  if (!C.base) { C.base = Float32Array.from(lum); if (roj) C.baseR = Float32Array.from(roj); return { frac: 0, cubierto: false, disparo: false, lento: false, subida: 0 }; }
   let oscuros = 0, rel = 0;
   for (let i = 0; i < n; i++) {
     if (lum[i] < cfg.oscuro * C.base[i]) oscuros++;
@@ -1191,7 +1198,18 @@ function pasoCam(C, lum, ahora, cfg) {
   }
   rel /= n;                                                   // cambio medio de luz (para saber si la cámara está tranquila)
   const frac = oscuros / n;
-  const cubierto = frac >= cfg.cuanto;
+  // ¿Alguna pala aprendida a la vista?
+  let fracP = 0, esPala = false;
+  if (roj && C.baseR) for (const p of PALAS) {
+    let m = 0;
+    for (let i = 0; i < n; i++) if (lum[i] < p.luz * C.base[i] && roj[i] > p.rojizo * C.baseR[i]) m++;
+    if (m / n > fracP) fracP = m / n;
+    if (m / n >= p.cuanto) esPala = true;
+  }
+  C.histP.push({ t: ahora, f: fracP });
+  while (C.histP.length && ahora - C.histP[0].t > CAM_VENTANA_MS) C.histP.shift();
+  const entraPala = esPala && fracP - Math.min(...C.histP.map(h => h.f)) >= 0.15;   // también debe entrar de golpe
+  const cubierto = frac >= cfg.cuanto || esPala;
   // Rapidez de la entrada: cuánta oscuridad apareció en los últimos CAM_VENTANA_MS
   C.hist.push({ t: ahora, r: rel });
   while (C.hist.length && ahora - C.hist[0].t > CAM_VENTANA_MS) C.hist.shift();
@@ -1202,14 +1220,14 @@ function pasoCam(C, lum, ahora, cfg) {
   if (!C.armado && C.calmaDesde && ahora - C.calmaDesde >= CAM_CALMA_MS) C.armado = true;
   let disparo = false, lento = false;
   if (!cubierto) {
-    for (let i = 0; i < n; i++) C.base[i] += (lum[i] - C.base[i]) * 0.05;   // sigue los cambios lentos de luz
+    for (let i = 0; i < n; i++) { C.base[i] += (lum[i] - C.base[i]) * 0.05; if (roj && C.baseR) C.baseR[i] += (roj[i] - C.baseR[i]) * 0.05; }   // sigue los cambios lentos de luz
     C.desde = 0;
   } else {
     if (!C.desde) C.desde = ahora;
     if (C.armado && ahora - C.desde >= CAM_TAPADO_MS) {
-      if (subida >= CAM_SUBIDA_RATIO) { C.armado = false; disparo = true; }
+      if ((frac >= cfg.cuanto && subida >= CAM_SUBIDA_RATIO) || entraPala) { C.armado = false; disparo = true; }
       else lento = true;
-    } else if (ahora - C.desde > CAM_RELEARN_MS) { C.base = Float32Array.from(lum); C.desde = 0; C.armado = false; C.calmaDesde = 0; }
+    } else if (ahora - C.desde > CAM_RELEARN_MS) { C.base = Float32Array.from(lum); if (roj) C.baseR = Float32Array.from(roj); C.desde = 0; C.armado = false; C.calmaDesde = 0; }
   }
   return { frac, cubierto, disparo, lento, subida };
 }
@@ -1217,7 +1235,7 @@ function pasoCam(C, lum, ahora, cfg) {
 
 let camActiva = leerLocal('camPadel2') !== 'no';
 let sens = SENSIBILIDADES[leerLocal('sensPadel')] ? leerLocal('sensPadel') : 'alta';
-let camStream = null, camTimer = null, camLum = null, camFlash = null;
+let camStream = null, camTimer = null, camLum = null, camRoj = null, camFlash = null;
 let CAM = nuevoCam();
 const camCanvas = document.createElement('canvas');
 camCanvas.width = CAM_W; camCanvas.height = CAM_H;
@@ -1276,9 +1294,10 @@ function analizarCamara() {
   camCtx.drawImage(v, 0, 0, CAM_W, CAM_H);
   const d = camCtx.getImageData(0, 0, CAM_W, CAM_H).data;
   const n = CAM_W * CAM_H;
-  if (!camLum) camLum = new Float32Array(n);
+  if (!camLum) { camLum = new Float32Array(n); camRoj = new Float32Array(n); }
   for (let i = 0; i < n; i++) camLum[i] = 0.299 * d[i*4] + 0.587 * d[i*4+1] + 0.114 * d[i*4+2] + 1;
-  const r = pasoCam(CAM, camLum, performance.now(), SENSIBILIDADES[sens]);
+  for (let i = 0; i < n; i++) camRoj[i] = (d[i*4] + 1) / (d[i*4+1] + 1);
+  const r = pasoCam(CAM, camLum, performance.now(), SENSIBILIDADES[sens], camRoj);
   $('camNivel').style.width = Math.min(100, Math.round(r.frac * 100)) + '%';
   $('camara').classList.toggle('tapando', r.cubierto && !r.lento);
   $('camara').classList.toggle('ignorado', r.lento);
